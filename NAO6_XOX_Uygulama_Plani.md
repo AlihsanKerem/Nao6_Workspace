@@ -31,20 +31,20 @@ flowchart LR
 > **1. Fiziksel Tahta ve Sünger Ölçüleri (Donanım Kısıtı)**
 > NAO6'nın kol erişim mesafesi (~20–25 cm) nedeniyle tahta toplamda **15x15 cm** (veya en fazla **18x18 cm**) olmalıdır. Her kare **5x5 cm** (veya 6x6 cm), sünger küpler ise **3.5x3.5x3.5 cm** (veya 4x4x4 cm) boyutunda kesilmelidir. Arka sıradaki karelere yetişebilmek için robot **oturur (`Sit`)** veya masaya sabitlenmiş pozisyonda durmalı ve sol sütuna sol kol, sağ sütuna sağ kol uzanmalıdır.
 
-> [!WARNING]
-> **2. Geliştirme Ortamı (Ubuntu + ROS 2)**
-> Mevcut çalışma dizinindeki dosyalar (`nao_python.bat`, `core/`, `motion/`) Windows üzerinde doğrudan `NAOqi` Python 2.7 SDK'sı ile çalışacak şekilde hazırlanmıştır. Planlanan **ROS 2 (`webots_ros2`, `naoqi_driver2`, `py_trees`)** mimarisi için **Ubuntu 22.04 (ROS 2 Humble)** veya **Ubuntu 24.04 (ROS 2 Jazzy)** ortamı (native Linux, dual-boot veya GPU destekli Docker/VM) gereklidir.
+> [!NOTE]
+> **2. Geliştirme Ortamı: Hibrit Docker + Native Webots**
+> Mevcut çalışma dizinindeki dosyalar (`nao_python.bat`, `core/`, `motion/`) Windows üzerinde doğrudan `NAOqi` Python 2.7 SDK'sı ile çalışacak şekilde hazırlanmıştır. Planlanan **ROS 2 (`webots_ros2`, `naoqi_driver2`, `py_trees`)** mimarisi için ekip içi taşınabilirlik amacıyla **Hibrit Docker + Native Webots** modeli seçilmiştir:
+> * **Windows (Native):** Webots R2025a doğrudan Windows üzerinde tam GPU hızlandırmasıyla çalışır.
+> * **Docker (Ubuntu 22.04 + ROS 2 Humble):** Tüm ROS 2 düğümleri, `py_trees`, OpenCV, VLM ve `naoqi_driver2` Docker container'ı içinde çalışır ve `<extern>` controller olarak Windows'taki Webots'a bağlanır.
 
 ---
 
-## Open Questions
+## Alınan Mimari Kararlar
 
-> [!CAUTION]
-> Uygulamaya geçmeden önce aşağıdaki 4 kararın netleştirilmesi planın kodlama adımlarını doğrudan belirleyecektir:
-> 1. **ROS 2 Çalışma Ortamı:** Geliştirmeyi hangi ortamda yapacaksınız? *(Önerilen: Ubuntu 22.04 + ROS 2 Humble)*
-> 2. **VLM Sağlayıcısı:** VLM düğümü bulut API (ör. Gemini / OpenAI) üzerinden mi yoksa yerel GPU'da çalışan bir modelle (ör. Ollama / vLLM + Qwen2.5-VL) mi çalışacak?
-> 3. **Aşamalı Teslimat Stratejisi:** Gerçek robotta fiziksel taş koyma (Faz 5) kalibrasyonu vakit alabileceğinden, **Faz 4** sonunda *"robot tahtayı okuyup hamlesini söylesin + parmağıyla işaret etsin"*, **Faz 5**'te *"sünger küpü fiziksel olarak alıp koysun"* şeklinde mi ilerleyelim?
-> 4. **Oyun Başlatma & Sıra Geçişi:** Oyuncunun hamlesini bitirdiğini robota nasıl bildireceğiz? *(Önerilen: NAO6 kafa dokunma sensörüne dokunma + sesli "Oynadım" komutu; simülasyonda ROS 2 servis/topic tetikleyicisi)*
+1. **Çalışma Ortamı:** **Hibrit Docker + Native Webots** (`Dockerfile` + `docker-compose.yml` ile Ubuntu 22.04 + ROS 2 Humble).
+2. **VLM Mimarisi (Sağlayıcıdan Bağımsız):** `BaseVLMProvider` soyut arayüzü üzerinden modüler yapı kurulacaktır. İlk prototip ve çıktı doğrulaması için bulut API (Gemini / OpenAI) ile başlanacak; istenirse konfigürasyon üzerinden yerel modele (Ollama / vLLM + Qwen2.5-VL vb.) geçiş yapılabilecektir.
+3. **Aşamalı Teslimat Stratejisi *(Şimdilik Açık)*:** Hareket kontrolcüsü hem `/xox/point_at_cell` (işaret etme) hem de `/xox/pick_and_place_cell` (sünger küp alıp koyma) servislerini destekleyecek şekilde yazılacaktır. Fiziksel robotta hangisinin teslimat kapsamına alınacağına Faz 3/5 testlerinde karar verilecektir.
+4. **Sıra Geçişi (Otomatik Algı + Yedek Tetikleyici):** Birincil yöntem olarak robotun kamera üzerinden oyuncunun hamlesini kendi algılaması (*tahta üzerindeki hareket bittikten 1–1.5 saniye sonra görüntü stabilizasyonu ile okuma*) uygulanacaktır. Hatalı tetiklemeleri önlemek için yedek olarak kafa dokunma sensörü / ROS 2 servis tetikleyicisi de aktif tutulacaktır.
 
 ---
 
@@ -69,16 +69,20 @@ Tüm yeni ROS 2 kodları çalışma alanında oluşturulacak `ros2_ws/src/nao6_x
 
 ---
 
-### Faz 1: Webots Simülasyon Sahnesi ve ROS 2 Temel Köprüsü
-*Amaç: Fiziksel robota geçmeden önce 15x15 cm 3x3 tahtayı, 4 köşe ArUco işaretçisini ve sünger küpleri Webots'ta modelleyip NAO kamerasından görüntü ve eklem kontrolü almak.*
+### Faz 1: Docker Ortamı, Webots Simülasyon Sahnesi ve ROS 2 Köprüsü
+*Amaç: Taşınabilir Ubuntu 22.04 + ROS 2 Humble Docker ortamını ayağa kaldırmak; 15x15 cm 3x3 tahtayı, 4 köşe ArUco işaretçisini ve sünger küpleri Windows'taki Webots'ta modelleyip `<extern>` controller ile kamera ve eklem kontrolü almak.*
+
+#### [NEW] `docker/Dockerfile` & `docker-compose.yml`
+* Ubuntu 22.04 + ROS 2 Humble temel imajı (`webots_ros2`, `py_trees`, `py_trees_ros`, `opencv-python`, `pytest` kurulu).
+* `ros2_ws/` klasörünü container içine volume olarak bağlar; Windows'taki native Webots ile haberleşmek için gerekli ortam değişkenlerini (`WEBOTS_CONTROLLER_URL` vb.) ayarlar.
 
 #### [NEW] `ros2_ws/src/nao6_xox/worlds/nao_xox_table.wbt`
-* Webots NAO modeli (oturur/sabit masa başı pozisyonu).
+* Webots NAO modeli (oturur/sabit masa başı pozisyonu, `controller "<extern>"`).
 * Önünde 15x15 cm 3x3 ızgara tahtası (4 köşesinde ArUco marker dokusu) + sağ/sol yanında NAO'nun alacağı yedek küp taşlar için istasyon.
 * Küp şeklinde X (mavi) ve O (kırmızı) 3D bloklar.
 
 #### [NEW] `ros2_ws/src/nao6_xox/launch/sim_bringup.launch.py`
-* `webots_ros2` ile NAO sahnesini ayağa kaldıran launch dosyası.
+* Docker içinden Windows'taki Webots sahnesine bağlanan ROS 2 launch dosyası.
 * `CameraBottom` görüntüsünü ve eklem kontrol topic'lerini yayınlar.
 
 ---
@@ -91,9 +95,13 @@ Tüm yeni ROS 2 kodları çalışma alanında oluşturulacak `ros2_ws/src/nao6_x
 * `cv2.getPerspectiveTransform` ve `cv2.warpPerspective` ile tahtayı **kuşbakışı (top-down) 300x300 px** kareye dönüştürür.
 * Görüntü üzerine 3x3 ızgara çizgileri ve `1..9` hücre numaralarını basar (VLM'in satır/sütun karıştırmasını önlemek için).
 
+#### [NEW] `ros2_ws/src/nao6_xox/nao6_xox/vlm_providers.py`
+* Sağlayıcıdan bağımsız soyut arayüz (`BaseVLMProvider.analyze_board(image_bytes, prompt) -> dict`).
+* İlk fazda hızlı deneme ve çıktı gözlemi için bulut API sağlayıcısı (`GeminiVLMProvider` / `OpenAIVLMProvider`); ileride yerel model testleri için `OllamaVLMProvider` eklentisi.
+
 #### [NEW] `ros2_ws/src/nao6_xox/nao6_xox/vlm_referee_node.py`
 * ROS 2 Servisi: `/xox/analyze_board` (`Trigger` veya özel `AnalyzeBoard.srv`).
-* Düzeltilmiş, numaralı 3x3 görüntüyü VLM'e gönderir ve yapılandırılmış JSON ister:
+* Düzeltilmiş, numaralı 3x3 görüntüyü seçili `BaseVLMProvider` üzerinden analiz eder ve yapılandırılmış JSON döner:
   ```json
   {
     "cells": ["X", "EMPTY", "O", "..."],
@@ -102,6 +110,7 @@ Tüm yeni ROS 2 kodları çalışma alanında oluşturulacak `ros2_ws/src/nao6_x
   }
   ```
 * `board_warper.py` içindeki renk histogramı kontrolüyle (Mavi/Kırmızı piksel oranı) VLM çıktısını çapraz doğrular.
+* Otomatik sıra geçişi için ardışık kareler arasında **görüntü stabilizasyonu** (oyuncu eli çekilip tahta 1–1.5 sn sabit kaldıktan sonra okuma) desteği içerir.
 
 #### [NEW] `ros2_ws/src/nao6_xox/tests/test_board_warper.py`
 * Eğik açılı örnek tahta görselleriyle ArUco köşe tespiti ve 9 hücre kırpma birim testleri.
