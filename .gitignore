@@ -20,4 +20,9 @@ docs/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
-$RECYCLE.BIN/
+$RECYCLE.BIN/  
+
+#ROS 2 build artifacts  
+ros2_ws/build/  
+ros2_ws/install/  
+ros2_ws/log/
