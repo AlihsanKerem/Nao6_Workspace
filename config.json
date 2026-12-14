@@ -1,5 +1,5 @@
 {
-  "mode": "simulation",
+  "mode": "real",
   "environments": {
     "simulation": {
       "ip": "127.0.0.1",

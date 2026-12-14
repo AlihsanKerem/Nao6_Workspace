@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     iputils-ping \
     netcat-openbsd \
+    ros-humble-webots-ros2 \
     && rm -rf /var/lib/apt/lists/*  
 
 WORKDIR /ros2_ws  
