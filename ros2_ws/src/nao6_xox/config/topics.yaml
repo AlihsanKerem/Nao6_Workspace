@@ -1,0 +1,56 @@
+# NAO6 XOX Ortak Haberlesme Sozlesmesi (Adim 0.3)
+# Tum nao6_xox dugumleri yalnizca "standard" altindaki isimleri kullanir.
+
+standard:
+  camera_top:
+    topic: /nao/camera/top/image_raw
+    type: sensor_msgs/msg/Image
+    description: "Cevreyi ve oyuncuyu goren ust kamera goruntusu"
+
+  camera_bottom:
+    topic: /nao/camera/bottom/image_raw
+    type: sensor_msgs/msg/Image
+    description: "Tahtayi goren alt kamera goruntusu"
+
+  joint_states:
+    topic: /joint_states
+    type: sensor_msgs/msg/JointState
+    description: "Tum eklemlerin anlik acilari"
+
+  joint_commands:
+    topic: /nao/joint_commands
+    type: trajectory_msgs/msg/JointTrajectory
+    description: "Kollara ve basa gonderilen hedef eklem yorungesi"
+
+  speech_say:
+    topic: /nao/say
+    type: std_msgs/msg/String
+    description: "Robotun sesli soyleyecegi metin (TTS)"
+
+  tactile_head:
+    topic: /nao/tactile_touch
+    type: std_msgs/msg/Bool
+    description: "Kafa dokunma sensoru (yedek sira gecis tetikleyicisi)"
+
+  eye_leds:
+    topic: /nao/leds/eyes
+    type: std_msgs/msg/ColorRGBA
+    description: "Goz LED rengi (durum geri bildirimi)"
+
+# Ortam bazli ham topic eslemeleri (Adim 0.4 ve 0.6'da ros2 topic list ile teyit edilecek)
+mappings:
+  webots:
+    camera_top: /NAO/CameraTop/image_color
+    camera_bottom: /NAO/CameraBottom/image_color
+    joint_states: /joint_states
+    joint_commands: /NAO/joint_trajectory
+    speech_say: /NAO/say
+    tactile_head: /NAO/touch/head
+
+  real_nao6:
+    camera_top: /camera/top/image_raw
+    camera_bottom: /camera/bottom/image_raw
+    joint_states: /joint_states
+    joint_commands: /joint_trajectory
+    speech_say: /speech
+    tactile_head: /tactile_touch
