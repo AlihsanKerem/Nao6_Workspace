@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     iputils-ping \
     netcat-openbsd \
     ros-humble-webots-ros2 \
+    ros-humble-naoqi-driver \
     && rm -rf /var/lib/apt/lists/*  
 
 WORKDIR /ros2_ws  
