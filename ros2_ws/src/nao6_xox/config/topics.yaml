@@ -48,9 +48,9 @@ mappings:
     tactile_head: /NAO/touch/head
 
   real_nao6:
-    camera_top: /camera/top/image_raw
+    camera_top: /camera/front/image_raw
     camera_bottom: /camera/bottom/image_raw
     joint_states: /joint_states
-    joint_commands: /joint_trajectory
+    joint_commands: /joint_angles
     speech_say: /speech
-    tactile_head: /tactile_touch
+    tactile_head: /head_touch
