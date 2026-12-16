@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     netcat-openbsd \
     ros-humble-webots-ros2 \
     ros-humble-naoqi-driver \
+    ros-humble-rqt-image-view \
+    ros-humble-rviz2 \
     && rm -rf /var/lib/apt/lists/*  
 
 WORKDIR /ros2_ws  
